@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "moxie-mcp-plugins",
+  "version": "2.0.0",
+  "description": "Moxie CRM MCP server — manage clients, projects, invoices, time tracking, and more",
+  "owner": {
+    "name": "SabryParra",
+    "url": "https://github.com/SabryParra"
+  },
+  "plugins": [
+    {
+      "name": "moxie-crm",
+      "description": "Moxie CRM integration — manage clients, contacts, projects, invoices, time tracking, expenses, opportunities, tickets, calendar events, and more. 30 tools + 2 resources.",
+      "version": "2.0.0",
+      "author": {
+        "name": "SabryParra",
+        "url": "https://github.com/SabryParra"
+      },
+      "source": "./",
+      "category": "productivity",
+      "tags": ["crm", "moxie", "invoicing", "time-tracking", "project-management", "clients"],
+      "userConfig": {
+        "MOXIE_API_KEY": {
+          "type": "string",
+          "label": "Moxie API Key",
+          "description": "Your Moxie API key from Workspace Settings → Connected Apps → Integrations",
+          "required": true,
+          "sensitive": true
+        },
+        "MOXIE_BASE_URL": {
+          "type": "string",
+          "label": "Moxie Base URL",
+          "description": "Your Moxie API base URL (e.g., https://pod01.withmoxie.com/api/public)",
+          "required": true,
+          "default": "https://pod01.withmoxie.com/api/public"
+        }
+      }
+    }
+  ]
+}
