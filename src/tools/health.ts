@@ -18,10 +18,6 @@ export function registerHealthTool(server: McpServer) {
           moxie_base_url_configured: !!baseUrl,
         };
 
-        if (apiKey) {
-          checks.moxie_api_key_prefix = apiKey.substring(0, 8) + "...";
-        }
-
         if (baseUrl) {
           checks.moxie_base_url = baseUrl;
         }
