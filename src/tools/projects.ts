@@ -12,21 +12,61 @@ import type {
 export function registerProjectTools(server: McpServer) {
   server.tool(
     'search_projects',
-    'Search for projects in your Moxie workspace, optionally filtered by client name',
+    'List the projects of one client. Moxie scopes project search to a single client: clientName (exact) or clientId is required.',
     {
-      query: z
+      clientName: z
         .string()
         .optional()
-        .describe('Search query to filter projects by client name'),
+        .describe('Exact client name, resolved against the Moxie client list'),
+      clientId: z
+        .string()
+        .optional()
+        .describe('Moxie client id, when already known from search_clients'),
     },
-    async ({ query }) => {
+    async ({ clientName, clientId }) => {
       try {
+        if (!clientId && !clientName) {
+          throw new Error('One of clientId or clientName is required');
+        }
         const client = getMoxieClient();
-        const params = query ? { query } : undefined;
-        const projects = await client.get<Project[]>(
-          '/action/projects/search',
-          params
-        );
+
+        let resolvedId = clientId;
+        if (!resolvedId) {
+          const clients = await client.get<Client[]>('/action/clients/list');
+          const wanted = clientName!.trim().toLowerCase();
+          const matches = clients.filter(
+            (c) => c.name.trim().toLowerCase() === wanted
+          );
+          if (matches.length === 0) {
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: `No Moxie client named "${clientName}". Use search_clients to find the exact name.`,
+                },
+              ],
+            };
+          }
+          if (matches.length > 1 || !matches[0].id) {
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: `Client name "${clientName}" is ambiguous (${matches.length} matches). Use clientId instead:\n${JSON.stringify(
+                    matches.map(({ id, name }) => ({ id, name })),
+                    null,
+                    2
+                  )}`,
+                },
+              ],
+            };
+          }
+          resolvedId = matches[0].id;
+        }
+
+        const projects = await client.get<Project[]>('/action/projects/search', {
+          clientId: resolvedId,
+        });
         return {
           content: [
             {
@@ -37,16 +77,6 @@ export function registerProjectTools(server: McpServer) {
         };
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
-        if (query && message.includes('Resource not found')) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: `No projects found for client: "${query}". The query must match an exact client name.`,
-              },
-            ],
-          };
-        }
         return {
           content: [
             { type: 'text', text: `Failed to search projects: ${message}` },
