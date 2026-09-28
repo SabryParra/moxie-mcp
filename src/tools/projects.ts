@@ -12,7 +12,7 @@ import type {
 export function registerProjectTools(server: McpServer) {
   server.tool(
     'search_projects',
-    'List the projects of one client. Moxie scopes project search to a single client: clientName (exact) or clientId is required.',
+    'List the active projects of one client (the Moxie API does not expose inactive projects). clientName (full name, case-insensitive) or clientId is required.',
     {
       clientName: z
         .string()
@@ -64,9 +64,12 @@ export function registerProjectTools(server: McpServer) {
           resolvedId = matches[0].id;
         }
 
-        const projects = await client.get<Project[]>('/action/projects/search', {
-          clientId: resolvedId,
-        });
+        // pod01 ignore clientId et rend les projets actifs de tous les clients (relevé le 2026-09-28) : on refiltre.
+        // ponytail: une recherche sans filtre effectif rend tout le compte ; si pod01 se met à paginer,
+        // filtrer par query=<nom exact du client>, qu'il honore.
+        const projects = (
+          await client.get<Project[]>('/action/projects/search', { clientId: resolvedId })
+        ).filter((p) => p.clientId === resolvedId);
         return {
           content: [
             {
@@ -133,7 +136,7 @@ export function registerProjectTools(server: McpServer) {
           showTimeWorkedInPortal: params.showTimeWorkedInPortal,
         };
 
-        if (params.feeType || params.amount) {
+        if (params.feeType !== undefined || params.amount !== undefined) {
           createInput.feeSchedule = {
             feeType: params.feeType,
             amount: params.amount,
@@ -166,7 +169,7 @@ export function registerProjectTools(server: McpServer) {
 
   server.tool(
     'update_project',
-    'Update an existing project in Moxie CRM',
+    'Update an existing project in Moxie CRM. A fee change (feeType, amount) is merged into the project\'s current fee schedule, read first; Moxie only exposes active projects, so a fee change on an inactive project is refused.',
     {
       projectId: z.string().optional().describe('ID of the project to update'),
       projectName: z
@@ -240,11 +243,20 @@ export function registerProjectTools(server: McpServer) {
           active: params.active,
         };
 
-        if (params.feeType || params.amount) {
-          updateInput.feeSchedule = {
-            feeType: params.feeType,
-            amount: params.amount,
-          };
+        if (params.feeType !== undefined || params.amount !== undefined) {
+          // Un PATCH sur feeSchedule peut remplacer tout le barème (sémantique non prouvée) : on renvoie
+          // le barème lu, complet. La recherche ne rend que les projets actifs : sans lecture, on refuse.
+          const current = (
+            await client.get<Project[]>('/action/projects/search', { id })
+          ).find((p) => p.id === id);
+          if (!current) {
+            throw new Error(
+              `Project ${id} not updated: the Moxie API returns only active projects and this one was not found, so its fee schedule cannot be read and a fee change could erase it. Change an inactive project's fee in the Moxie interface; do not reactivate the project for this without the user's say-so.`
+            );
+          }
+          updateInput.feeSchedule = { ...current.feeSchedule };
+          if (params.feeType !== undefined) updateInput.feeSchedule.feeType = params.feeType;
+          if (params.amount !== undefined) updateInput.feeSchedule.amount = params.amount;
         }
 
         const result = await client.patch<Project>(

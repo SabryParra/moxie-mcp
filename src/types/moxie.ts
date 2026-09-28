@@ -89,6 +89,13 @@ export interface FeeSchedule {
   retainerTiming?: string;
   retainerOverageRate?: number;
   taxable?: boolean;
+  // Relevés sur pod01 le 2026-09-28 : update_project les renvoie tels quels (barème complet).
+  retainerPeriods?: number;
+  retainerActive?: boolean;
+  fromProposalId?: string;
+  fromProposalSignedDate?: string;
+  updatedDate?: string;
+  updatedBy?: string;
 }
 
 export interface Project {
