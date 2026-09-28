@@ -44,6 +44,15 @@ export class MoxieClient {
     }
   }
 
+  async patch<T>(path: string, body?: object): Promise<T> {
+    try {
+      const response = await this.client.patch<T>(path, body);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   async delete<T>(path: string): Promise<T> {
     try {
       const response = await this.client.delete<T>(path);

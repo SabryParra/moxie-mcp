@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getMoxieClient } from '../client/moxie-client.js';
 import type {
+  Client,
   Project,
   CreateProjectInput,
   UpdateProjectInput,
@@ -172,10 +173,34 @@ export function registerProjectTools(server: McpServer) {
       try {
         const client = getMoxieClient();
 
+        let id = params.projectId;
+        if (!id) {
+          if (!params.projectName || !params.clientName) {
+            throw new Error('projectId, or projectName with clientName, is required');
+          }
+          const wanted = params.clientName.trim().toLowerCase();
+          const owner = (await client.get<Client[]>('/action/clients/list')).find(
+            (c) => c.name.trim().toLowerCase() === wanted
+          );
+          if (!owner?.id) {
+            throw new Error(`No Moxie client named "${params.clientName}"`);
+          }
+          // La recherche Moxie peut rendre les projets d'autres clients : on refiltre.
+          const matches = (
+            await client.get<Project[]>('/action/projects/search', { clientId: owner.id })
+          ).filter((p) => p.clientId === owner.id && p.name === params.projectName);
+          if (matches.length !== 1 || !matches[0].id) {
+            throw new Error(
+              `Project "${params.projectName}" not found or ambiguous (${matches.length} matches); pass projectId`
+            );
+          }
+          id = matches[0].id;
+        }
+
+        // Moxie attend PATCH avec `id` : POST rend 500 « Request method 'POST' is not supported »,
+        // et `projectId` rend 412 (relevé le 2026-09-28).
         const updateInput: UpdateProjectInput = {
-          projectId: params.projectId,
-          projectName: params.projectName,
-          clientName: params.clientName,
+          id,
           name: params.name,
           description: params.description,
           startDate: params.startDate,
@@ -192,7 +217,7 @@ export function registerProjectTools(server: McpServer) {
           };
         }
 
-        const result = await client.post<Project>(
+        const result = await client.patch<Project>(
           '/action/projects/update',
           updateInput
         );

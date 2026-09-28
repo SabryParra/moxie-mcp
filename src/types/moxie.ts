@@ -124,9 +124,7 @@ export interface CreateProjectInput {
 }
 
 export interface UpdateProjectInput {
-  projectId?: string;
-  projectName?: string;
-  clientName?: string;
+  id: string;
   name?: string;
   description?: string;
   startDate?: string;
