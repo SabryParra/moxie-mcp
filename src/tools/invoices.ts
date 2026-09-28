@@ -104,9 +104,9 @@ export function registerInvoiceTools(server: McpServer) {
 
   server.tool(
     "apply_payment",
-    "Apply a payment to an existing invoice",
+    "Apply a payment to an open invoice. The Moxie public API only exposes STANDARD invoices: only the open invoices returned by search_payable_invoices can be paid here. Deposit invoices (DEPOSIT) are not exposed; record their payment in the Moxie web app.",
     {
-      invoiceNumber: z.string().describe("Invoice number to apply payment to (e.g., E-2023-79)"),
+      invoiceNumber: z.string().describe("Formatted invoice number, as returned by search_payable_invoices (e.g., E-2023-79)"),
       amount: z.number().describe("Payment amount"),
       date: z.string().describe("Date of payment (YYYY-MM-DD format)"),
       clientName: z.string().optional().describe("Client name (required only if duplicate invoice numbers exist)"),
@@ -129,8 +129,12 @@ export function registerInvoiceTools(server: McpServer) {
         };
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
+        // Relevé du 2026-09-28 : une facture d'acompte (DEPOSIT) rend ce 404 quel que soit le format du numéro.
+        const hint = message.includes("Cannot locate invoice")
+          ? `\n${params.invoiceNumber} is not an open STANDARD invoice (see search_payable_invoices). Deposit invoices (DEPOSIT) are not exposed by the Moxie public API: record this payment in the Moxie web app instead of retrying other number formats.`
+          : "";
         return {
-          content: [{ type: "text", text: `Failed to apply payment: ${message}` }],
+          content: [{ type: "text", text: `Failed to apply payment: ${message}${hint}` }],
           isError: true,
         };
       }
